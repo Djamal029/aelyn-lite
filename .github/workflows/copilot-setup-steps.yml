@@ -1,0 +1,43 @@
+# Prépare l'environnement de l'agent GitHub Copilot avant qu'il travaille sur une issue.
+# Lancé aussi à la main (onglet Actions) pour vérifier que l'installation passe.
+name: "Copilot Setup Steps"
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+  pull_request:
+    paths:
+      - .github/workflows/copilot-setup-steps.yml
+
+jobs:
+  # Le nom du job est imposé par Copilot.
+  copilot-setup-steps:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      # Pas de GPU ni d'extra « voice » ici : l'agent travaille sur le code et les tests.
+      # Comme scripts/install.sh : le placeholder AELYN_TORCH_INDEX devient l'index torch CPU.
+      - name: Dépendances Python
+        working-directory: src/backend
+        run: |
+          sed -i 's/{ index = "AELYN_TORCH_INDEX" }/{ index = "pytorch-cpu" }/' career-agent/pyproject.toml security-agent/pyproject.toml
+          uv sync
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: src/frontend/web/package-lock.json
+
+      - name: Dépendances du frontend
+        working-directory: src/frontend/web
+        run: npm ci
